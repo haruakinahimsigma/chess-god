@@ -79,7 +79,7 @@ function App() {
     let alive=true, worker;
     (async()=>{
       try {
-        worker=new Worker("/engine/stockfish.js");
+        worker=new Worker(import.meta.env.BASE_URL + "engine/stockfish.js");
         if(!alive){worker?.terminate?.();return;}
         engine.current=worker;
         worker.onerror=()=>{setReady(false);setThinking(false);setStatus("Stockfish worker failed — reload the page to retry");};
