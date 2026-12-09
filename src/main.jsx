@@ -82,6 +82,7 @@ function App() {
         worker=new Worker("/engine/stockfish.js");
         if(!alive){worker?.terminate?.();return;}
         engine.current=worker;
+        worker.onerror=()=>{setReady(false);setThinking(false);setStatus("Stockfish worker failed — reload the page to retry");};
         worker.onmessage=(event)=>{
           const line=typeof event==="string"?event:event?.data;
           if(typeof line!=="string")return;
@@ -89,7 +90,8 @@ function App() {
           if(line==="readyok"){setReady(true);setStatus("Stockfish ready");}
           const m=line.match(/info .*?depth (\d+).*?multipv (\d+).*?score (cp|mate) (-?\d+).*? pv (.+)$/);
           if(m){
-            const row={rank:+m[2],depth:+m[1],score:{type:m[3],value:+m[4]},pv:m[5].trim()};
+            const scoreSign=g.turn()==="w"?1:-1;
+            const row={rank:+m[2],depth:+m[1],score:{type:m[3],value:+m[4]*scoreSign},pv:m[5].trim()};
             setLines(old=>[...old.filter(x=>x.rank!==row.rank),row].sort((a,b)=>a.rank-b.rank));
             if(row.rank===1)setScore(row.score);
           }
