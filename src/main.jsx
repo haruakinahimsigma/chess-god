@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Chess } from "chess.js";
-import Stockfish from "stockfish";
 import "./style.css";
 
 const PIECES = { w: { k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙" }, b:{ k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟" } };
@@ -80,8 +79,7 @@ function App() {
     let alive=true, worker;
     (async()=>{
       try {
-        const factory=Stockfish?.default ?? Stockfish;
-        worker=await factory();
+        worker=new Worker("/engine/stockfish.js");
         if(!alive){worker?.terminate?.();return;}
         engine.current=worker;
         worker.onmessage=(event)=>{
