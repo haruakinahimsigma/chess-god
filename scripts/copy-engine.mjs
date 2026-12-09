@@ -7,6 +7,7 @@ const target = join(process.cwd(), "public", "engine");
 const files = [
   ["stockfish-19-lite-single.js", "stockfish.js"],
   ["stockfish-19-lite-single.wasm", "stockfish.wasm"]
+  ,["../Copying.txt", "COPYING.txt"]
 ];
 await mkdir(target, { recursive: true });
 for (const [from, to] of files) {
