@@ -5,6 +5,10 @@ import "./style.css";
 
 const PIECES = { w: { k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙" }, b:{ k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟" } };
 const TYPES = ["k","q","r","b","n","p"];
+const PIECE_BASE = "https://raw.githubusercontent.com/lichess-org/lila/master/public/piece/cburnett";
+function Piece({ color, type, className = "" }) {
+  return <img className={"piece-art " + className} src={PIECE_BASE + "/" + color + type.toUpperCase() + ".svg"} alt={color === "w" ? "White" : "Black"} draggable="false" />;
+}
 const THEMES = {
   "Warm paper": ["#eee9df","#a66b50","#f7f3eb","#e7dfd2"],
   "Claude dusk": ["#f2eee7","#bd7959","#fbf8f2","#e9e1d6"],
@@ -56,6 +60,22 @@ function App() {
     const cr=next.split(" ")[2]; setRights({K:cr.includes("K"),Q:cr.includes("Q"),k:cr.includes("k"),q:cr.includes("q")});
     setSelected(null); setLegal([]);
   },[g]);
+
+  const changeTurn = (color) => {
+    if (g.turn() === color) return;
+    stop();
+    const fields = g.fen().split(" ");
+    fields[1] = color;
+    fields[3] = "-";
+    try {
+      g.load(fields.join(" "), { skipValidation: true });
+      setEdit(false);
+      sync();
+      setStatus((color === "w" ? "White" : "Black") + " to move");
+    } catch {
+      setStatus("Could not change the side to move");
+    }
+  };
 
   const stop = useCallback(() => {
     if(engine.current) engine.current.postMessage("stop");
@@ -177,23 +197,28 @@ function App() {
     <div className="workspace">
       <section className="board-section">
         <div className="board-toolbar"><div><span className="eyebrow">ANALYSIS BOARD</span><div className="board-caption">{statusText} <span>·</span> {turn==="w"?"White":"Black"} to move</div></div><div className="toolbar-actions"><button onClick={()=>setOrientation(v=>v==="w"?"b":"w")}>⇅ Rotate</button><button className={edit?"active":""} onClick={edit?finishEdit:beginEdit}>{edit?"✓ Done editing":"✎ Edit position"}</button></div></div>
-        {edit&&<div className="edit-tools"><div className="edit-colors"><button className={active.color==="w"?"picked":""} onClick={()=>setActive(p=>({...p,color:"w"}))}>White</button><button className={active.color==="b"?"picked":""} onClick={()=>setActive(p=>({...p,color:"b"}))}>Black</button></div><div className="edit-pieces">{TYPES.map(t=><button key={t} className={active.type===t&&!erase?"picked":""} onClick={()=>{setActive(p=>({...p,type:t}));setErase(false);}}>{PIECES[active.color][t]}</button>)}<button className={erase?"picked":""} onClick={()=>setErase(true)}>⌫</button></div><label>To move <select value={turn} onChange={e=>setTurn(e.target.value)}><option value="w">White</option><option value="b">Black</option></select></label></div>}
-        <div className="piece-tray">{TYPES.map(t=><span key={t}>{PIECES.w[t]}</span>)}</div>
+        {edit&&<div className="edit-tools"><div className="edit-colors"><button className={active.color==="w"?"picked":""} onClick={()=>setActive(p=>({...p,color:"w"}))}>White</button><button className={active.color==="b"?"picked":""} onClick={()=>setActive(p=>({...p,color:"b"}))}>Black</button></div><div className="edit-pieces">{TYPES.map(t=><button key={t} className={active.type===t&&!erase?"picked":""} onClick={()=>{setActive(p=>({...p,type:t}));setErase(false);}}><Piece color={active.color} type={t}/></button>)}<button className={erase?"picked":""} onClick={()=>setErase(true)}>⌫</button></div><label>To move <select value={turn} onChange={e=>setTurn(e.target.value)}><option value="w">White</option><option value="b">Black</option></select></label></div>}
+        <div className="piece-tray">{TYPES.map(t=><span key={t}><Piece color="w" type={t}/></span>)}</div>
         <div className="board-wrap"><div className="eval-track"><div className="eval-white" style={{height:evalBar+"%"}}/><span>{evalLabel}</span></div><div className="board" role="grid" aria-label="Chess board">
           {cells.map(({sq,piece,light,vr,vc})=><button key={sq} className={"square "+(light?"light":"dark")+(selected===sq?" selected":"")+(legal.includes(sq)?" legal":"")+(bestMove?.slice(0,2)===sq||bestMove?.slice(2,4)===sq?" engine-mark":"")} onClick={()=>clickSquare(sq)} onDragOver={e=>e.preventDefault()} onDrop={e=>dragDrop(e,sq)} draggable={!edit&&!!piece} onDragStart={e=>{if(edit||!piece||piece.color!==g.turn()){e.preventDefault();return;}e.dataTransfer.setData("text/plain",sq);}}>
-            {piece&&<span className={"piece "+(piece.color==="w"?"white-piece":"black-piece")}>{PIECES[piece.color][piece.type]}</span>}
+            {piece&&<span className={"piece "+(piece.color==="w"?"white-piece":"black-piece")}><Piece color={piece.color} type={piece.type}/></span>}
             {legal.includes(sq)&&!piece&&<i className="legal-dot"/>}
             {vc===0&&<small className="rank-coordinate">{sq[1]}</small>}{vr===7&&<small className="file-coordinate">{sq[0]}</small>}
           </button>)}
           {!edit&&a&&b&&bestMove&&<svg className="move-arrow" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><marker id="arrowhead" markerWidth="5" markerHeight="5" refX="3" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5" fill="var(--accent)"/></marker></defs><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--accent)" strokeWidth="2.1" markerEnd="url(#arrowhead)"/></svg>}
         </div></div>
-        <div className="piece-tray bottom-tray">{TYPES.map(t=><span key={t}>{PIECES.b[t]}</span>)}</div>
+        <div className="piece-tray bottom-tray">{TYPES.map(t=><span key={t}><Piece color="b" type={t}/></span>)}</div>
         <div className="board-footer"><span>{history.length} half-moves played</span><span>{g.isGameOver()?"Game finished":"Stockfish analysis board"}</span></div>
         <div className="board-quick-actions"><button onClick={undo} disabled={!history.length||edit}>↶ Back one move</button><button onClick={reset}>Reset board</button><button onClick={kingsOnly}>Kings only</button></div>
       </section>
       <aside className="analysis-panel">
         <div className="panel-heading"><div><span className="eyebrow">CHESS ENGINE</span><h1>Position analysis</h1></div><button className="icon-button" onClick={copyFen}>{copied?"✓":"⧉"}</button></div>
         <div className="best-card"><div className="best-top"><span className="best-label">ENGINE RECOMMENDATION</span><span className="live-pill"><i/> {thinking?"THINKING":ready?"READY":"OFFLINE"}</span></div><div className="best-main"><strong>{bestMove?bestMove.slice(0,2)+" → "+bestMove.slice(2,4):"— —"}</strong><span className="eval-value">{evalLabel}</span></div><div className="best-sub">{bestMove?"Stockfish · strongest line":"Waiting for engine evaluation"}</div><button className="next-button" disabled={!bestMove||thinking||edit} onClick={doNext}>NEXT <span>→</span></button><button className="stop-button" disabled={!thinking} onClick={stop}>■ Stop analysis</button></div>
+        <div className="side-turn-control">
+          <span className="side-turn-label">SIDE TO MOVE</span>
+          <button className={g.turn()==="w"?"chosen":""} onClick={()=>changeTurn("w")}>♔ White</button>
+          <button className={g.turn()==="b"?"chosen":""} onClick={()=>changeTurn("b")}>♚ Black</button>
+        </div>
         <div className="panel-section"><div className="section-title"><span>Candidate moves</span><span className="muted">TOP 3</span></div>{lines.length?lines.map(l=><div className="candidate" key={l.rank}><span className="candidate-rank">{l.rank}</span><code>{l.pv.split(" ").slice(0,5).join(" ")}</code><span>{l.score.type==="mate"?"M"+l.score.value:(l.score.value/100).toFixed(2)}</span></div>):<div className="empty-state">Candidate lines appear after analysis starts.</div>}</div>
         <div className="panel-section"><div className="section-title"><span>Move history</span><span className="muted">{history.length} PLY</span></div><div className="move-list">{history.length?history.map((m,i)=><button key={i} onClick={()=>replayTo(i+1)}>{Math.floor(i/2)+1}{i%2?". ":"… "}{m}</button>):<span className="muted">No moves yet</span>}</div><div className="history-actions"><button onClick={undo} disabled={!history.length||edit}>↶ Back one move</button><button onClick={reset}>Reset</button></div></div>
         {settings&&<div className="panel-section controls"><div className="section-title"><span>Appearance</span><button onClick={()=>setSettings(false)}>Close</button></div><label>Interface theme<select value={theme} onChange={e=>setTheme(e.target.value)}>{Object.keys(THEMES).map(x=><option key={x}>{x}</option>)}</select></label><label>Board style<select value={boardStyle} onChange={e=>setBoardStyle(e.target.value)}>{Object.keys(BOARDS).map(x=><option key={x}>{x}</option>)}</select></label><label>Engine depth <strong>{depth}</strong><input type="range" min="8" max="24" value={depth} onChange={e=>setDepth(+e.target.value)}/></label></div>}
