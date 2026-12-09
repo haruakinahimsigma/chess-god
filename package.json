@@ -1,18 +1,19 @@
 {
   "name": "chess-god",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "vite build",
+    "copy-engine": "node scripts/copy-engine.mjs",
+    "build": "npm run copy-engine && vite build",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
     "chess.js": "^1.4.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "stockfish": "^16.0.0"
+    "stockfish": "19.0.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.7.0",
