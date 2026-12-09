@@ -47,7 +47,7 @@ function App() {
   const [settings,setSettings] = useState(false);
   const [copied,setCopied] = useState(false);
   const [farmerMode,setFarmerMode] = useState(false);
-  const [accuracyTarget,setAccuracyTarget] = useState(70);
+  const [imperfection,setImperfection] = useState(35);
 
   const g = game.current;
   const board = edit ? editBoard : g.board();
@@ -88,6 +88,8 @@ function App() {
   const analyze = useCallback(() => {
     if(!engine.current || !ready || edit) return;
     engine.current.postMessage("stop");
+    const skillLevel = farmerMode ? Math.max(0,20-Math.round(imperfection/5)) : 20;
+    engine.current.postMessage("setoption name Skill Level value "+skillLevel);
     engine.current.postMessage("setoption name MultiPV value 3");
     engine.current.postMessage("ucinewgame");
     engine.current.postMessage("position fen "+g.fen());
@@ -95,7 +97,7 @@ function App() {
     setLines([]); setBestMove(null); setScore(null); setThinking(true); setStatus("Analyzing position…");
     clearTimeout(timer.current);
     timer.current=setTimeout(()=>{engine.current?.postMessage("stop");setThinking(false);setStatus("Analysis stopped after 45 seconds");},45000);
-  },[g,ready,depth,edit]);
+  },[g,ready,depth,edit,farmerMode,imperfection]);
 
   useEffect(()=>{
     let alive=true, worker;
@@ -128,7 +130,7 @@ function App() {
     return()=>{alive=false;clearTimeout(timer.current);try{worker?.postMessage("quit");worker?.terminate?.();}catch{}};
   },[]);
 
-  useEffect(()=>{if(ready&&!edit)analyze();},[fen,ready,edit]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(()=>{if(ready&&!edit)analyze();},[fen,ready,edit,farmerMode,imperfection]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const movePiece=(from,to)=>{
     try{
@@ -223,7 +225,7 @@ function App() {
         </div>
         <div className="panel-section"><div className="section-title"><span>Candidate moves</span><span className="muted">TOP 3</span></div>{lines.length?lines.map(l=><div className="candidate" key={l.rank}><span className="candidate-rank">{l.rank}</span><code>{l.pv.split(" ").slice(0,5).join(" ")}</code><span>{l.score.type==="mate"?"M"+l.score.value:(l.score.value/100).toFixed(2)}</span></div>):<div className="empty-state">Candidate lines appear after analysis starts.</div>}</div>
         <div className="panel-section"><div className="section-title"><span>Move history</span><span className="muted">{history.length} PLY</span></div><div className="move-list">{history.length?history.map((m,i)=><button key={i} onClick={()=>replayTo(i+1)}>{Math.floor(i/2)+1}{i%2?". ":"… "}{m}</button>):<span className="muted">No moves yet</span>}</div><div className="history-actions"><button onClick={undo} disabled={!history.length||edit}>↶ Back one move</button><button onClick={reset}>Reset</button></div></div>
-        {farmerMode&&<div className="panel-section controls farmer-controls"><div className="section-title"><span>✦ Brilliant Farmer</span><button onClick={()=>setFarmerMode(false)}>Close</button></div><div className="farmer-score"><strong>{accuracyTarget}%</strong><span>Custom accuracy target</span></div><label>Accuracy target <strong>{accuracyTarget}%</strong><input type="range" min="1" max="100" step="1" value={accuracyTarget} onChange={e=>setAccuracyTarget(+e.target.value)}/></label><p className="farmer-note">This sets your custom accuracy target for the mode. It does not change Stockfish evaluations or the actual quality of moves. The game-review accuracy report will be separate.</p></div>}{settings&&<div className="panel-section controls"><div className="section-title"><span>Appearance</span><button onClick={()=>setSettings(false)}>Close</button></div><label>Interface theme<select value={theme} onChange={e=>setTheme(e.target.value)}>{Object.keys(THEMES).map(x=><option key={x}>{x}</option>)}</select></label><label>Board style<select value={boardStyle} onChange={e=>setBoardStyle(e.target.value)}>{Object.keys(BOARDS).map(x=><option key={x}>{x}</option>)}</select></label><label>Engine depth <strong>{depth}</strong><input type="range" min="8" max="24" value={depth} onChange={e=>setDepth(+e.target.value)}/></label></div>}
+        {farmerMode&&<div className="panel-section controls farmer-controls"><div className="section-title"><span>✦ Brilliant Farmer</span><button onClick={()=>setFarmerMode(false)}>Close</button></div><div className="farmer-score"><strong>{imperfection}%</strong><span>Suggestion imperfection</span></div><label>Bad suggestion tendency <strong>{imperfection}%</strong><input type="range" min="0" max="100" step="1" value={imperfection} onChange={e=>setImperfection(+e.target.value)}/></label><p className="farmer-note">0% gives Stockfish full strength. Increase the slider to make its recommended move weaker and more unpredictable, including occasional mistakes and blunders. This uses Stockfish Skill Level; the exact blunder frequency is not guaranteed. Your board moves and genuine position evaluation remain unchanged.</p></div>}{settings&&<div className="panel-section controls"><div className="section-title"><span>Appearance</span><button onClick={()=>setSettings(false)}>Close</button></div><label>Interface theme<select value={theme} onChange={e=>setTheme(e.target.value)}>{Object.keys(THEMES).map(x=><option key={x}>{x}</option>)}</select></label><label>Board style<select value={boardStyle} onChange={e=>setBoardStyle(e.target.value)}>{Object.keys(BOARDS).map(x=><option key={x}>{x}</option>)}</select></label><label>Engine depth <strong>{depth}</strong><input type="range" min="8" max="24" value={depth} onChange={e=>setDepth(+e.target.value)}/></label></div>}
         <div className="panel-section fen-section"><div className="section-title"><span>FEN position</span><button onClick={copyFen}>Copy</button></div><textarea value={fenDraft} onChange={e=>setFenDraft(e.target.value)} spellCheck="false"/><button className="apply-button" onClick={loadFen}>Load FEN</button></div>
         <button className="analyze-button" onClick={analyze} disabled={!ready||thinking||edit}>{thinking?"Analyzing…":"↻  Analyze position"}</button>
       </aside>
